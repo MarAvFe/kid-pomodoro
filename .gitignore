@@ -1,0 +1,15 @@
+# Secrets: copy .env.example to .env; never commit .env
+.env
+.env.*
+!.env.example
+
+# Scratch and editor files
+scratch/
+*.tmp
+*.log
+.idea/
+.vscode/
+.DS_Store
+
+# The child's drawings are private; they live only on the home server's copy
+drawings/
