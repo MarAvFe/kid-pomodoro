@@ -26,7 +26,7 @@ presionado el dibujo grande. El menú se cierra solo después de 15 segundos sin
 <img src="docs/screenshots/panel.png" alt="Menú con botones para pasar de etapa, pausar, reiniciar, detener y cambiar los tiempos" width="600">
 
 - **Pasar a la siguiente etapa, pausar, reiniciar o detener todo**, al instante. En pausa, el borde del dibujo se ve punteado.
-- **Cambiar los tiempos** de espera y de juego, y cuántas vueltas se ven. Tocá "Guardar tiempos" para aplicarlos.
+- **Cambiar los tiempos** de espera (hasta 300 minutos) y de juego (hasta 60), y cuántas vueltas se ven (hasta 4). Tocá "Guardar tiempos" para aplicarlos.
 - **El tiempo que ya pasó cuenta.** Si pasás de 5 a 10 minutos y ya van 3, faltan 7. Si acortás la espera a menos de lo que
   ya pasó, queda 1 minuto para que podás dejar la tableta en su lugar.
 

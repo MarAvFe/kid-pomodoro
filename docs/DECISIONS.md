@@ -28,3 +28,6 @@ Format: reading taken — reason — how to change.
 - **README in Spanish, DEVELOPING.md and the rest in English.** — The README is the parents' guide, linked from the panel. — The link is in `drawPanel()`.
 - **The panel links to the README on GitHub, not to a copy on the site.** — One text to maintain. The home tablet has no internet, so the link works on phones only. — Add a help page to the site if the tablet needs it.
 - **Slogan in voseo ("Ayudá... trabajás").** — Matches every other text on the page. — `index.html`, the "idle" line in `app.js`, `README.md`.
+
+## Limits (2026-12-26)
+- **Wait up to 300 minutes (was 120), play up to 60, 4 rounds, and the panel says so.** — The parent hit an unstated cap. A long wait keeps at most 12 drawings, so at 300 each one lasts 30 minutes. — The `stepper()` calls in `drawPanel()`.

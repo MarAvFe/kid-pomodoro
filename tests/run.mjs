@@ -96,7 +96,9 @@ const parts = {
     eq(await panelOpen(), false, "a finger that slides away opens nothing");
     eq(await js("document.querySelector('[data-hold=admin]').classList.contains('past')"), true, "the first drawing is already gray");
     await hold(ADMIN, 5300); eq(await panelOpen(), true, "a 5 s hold on it opens the panel");
+    await setSize(1024, 552);
     eq(await js("panel.scrollHeight <= panel.clientHeight"), true, "the panel needs no scrolling on the tablet");
+    await setSize(1024, 600);
     eq(await js("panel.querySelector('a').href"), "https://github.com/MarAvFe/kid-pomodoro#readme", "the panel links to the README");
     await shot("panel");
   },
@@ -165,7 +167,7 @@ const parts = {
     const fits = "[...document.querySelectorAll('.block, .start, .big, .slogan, .hint')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })";
     const everywhere = async (what) => { for (const [w, h] of [[1024, 552], [1024, 600], [390, 740], [740, 340], [320, 480]]) { await setSize(w, h); await sleep(60); eq(await js(fits), true, `${what} fits in ${w}x${h}`); } };
     await everywhere("start screen"); await setSize(1024, 600);
-    await js("PRESETS.push({ name: 'enorme', wait: 120, play: 60, block: 5, rounds: 4 })");
+    await js("PRESETS.push({ name: 'enorme', wait: 300, play: 60, block: 5, rounds: 4 })");
     await command("enorme"); await everywhere("the biggest session");
     eq(await js("new Set([...document.querySelectorAll('.block')].map((b) => b.getBoundingClientRect().top)).size"), 8, "12 drawings per round take two rows");
     await command("Pasar"); await everywhere("green screen"); await command("Empezar"); await command("Terminar"); await everywhere("played screen");
@@ -178,6 +180,15 @@ const parts = {
     eq(await js("[...document.querySelectorAll('.block')].slice(0, 2).map((b) => b.firstElementChild.tagName.toLowerCase()).join()"), "svg,img", "missing drawing falls back to a shape");
     await open("?speed=600"); eq(await phase(), "idle", "a sped-up page has its own session");
     await command("20 y"); await sleep(1500); eq(await phase(), "work", "speed: not yet"); await sleep(1000); eq(await phase(), "ready", "speed: 20 min in 2 s");
+  },
+  async limits() {
+    await command("20 y"); await skip(3);
+    await retimeTo("Espera", Array(12).fill("más 30")); near(await left(), 297, "the wait stops at 300");
+    eq(await js("document.querySelectorAll('.block').length"), 11, "300 min = 10 drawings of 30, plus play");
+    await js("openPanel()"); eq(await js("panel.querySelector('.stepper').textContent.startsWith('Espera: 300 min (hasta 300)')"), true, "the limit is shown");
+    await setSize(360, 740); eq(await js("panel.scrollWidth <= panel.clientWidth && [...panel.querySelectorAll('button')].every((b) => b.scrollWidth <= b.clientWidth)"), true, "the buttons fit on a phone"); await setSize(1024, 600);
+    await press("Cerrar"); await retimeTo("Espera", Array(12).fill("menos 30")); near(await left(), 1, "and at 1");
+    await retimeTo("Espera", ["más 30"]); eq(await js("session.preset.wait"), 30, "from 1, +30 is 30");
   },
   async autoclose() {
     await js("openPanel()"); await sleep(14000); eq(await panelOpen(), true, "panel still open at 14 s"); await sleep(1300); eq(await panelOpen(), false, "panel closes after 15 s");

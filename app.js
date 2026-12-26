@@ -184,19 +184,18 @@ function button(parent, label, onClick) {
 const action = (fn) => () => { fn(Date.now()); drawn = null; closePanel(); render(); save(); };
 
 function stepper(label, key, max, steps) {
-  const row = document.createElement("div"), name = document.createElement("span"), value = document.createElement("strong");
+  const row = document.createElement("div"), text = document.createElement("span");
   row.className = "stepper";
-  name.textContent = label;
-  value.textContent = draft[key];
-  const add = (n) => button(row, n > 0 ? `+${n}` : `−${-n}`, () => {
-    // From 1, +5 goes to 5, not 6: round minutes are what people want.
-    const v = n === 5 && draft[key] === 1 ? 5 : draft[key] + n;
-    value.textContent = draft[key] = Math.min(max, Math.max(1, v));
-  }).setAttribute("aria-label", `${label} ${n > 0 ? "más" : "menos"} ${Math.abs(n)}`);
-  row.append(name);
-  steps.filter((n) => n < 0).forEach(add);
-  row.append(value);
-  steps.filter((n) => n > 0).forEach(add);
+  row.append(text);
+  const show = () => { text.textContent = `${label}: ${draft[key]}${key === "rounds" ? "" : " min"} (hasta ${max})`; };
+  for (const n of steps) {
+    button(row, n > 0 ? `+${n}` : `−${-n}`, () => {
+      // From 1, +5 goes to 5, not 6: round minutes are what people want.
+      draft[key] = Math.min(max, Math.max(1, draft[key] === 1 && n > 1 ? n : draft[key] + n));
+      show();
+    }).setAttribute("aria-label", `${label} ${n > 0 ? "más" : "menos"} ${Math.abs(n)}`);
+  }
+  show();
   panel.append(row);
 }
 
@@ -212,7 +211,7 @@ function drawPanel() {
   } else {
     for (const p of PRESETS) button(panel, p.name, start(p));
   }
-  stepper("Espera", "wait", 120, [-5, -1, 1, 5]);
+  stepper("Espera", "wait", 300, [-30, -5, -1, 1, 5, 30]);
   stepper("Juego", "play", 60, [-5, -1, 1, 5]);
   stepper("Vueltas", "rounds", 4, [-1, 1]);
   if (session) button(panel, "Guardar tiempos", action((now) => retime(session, draft, now)));

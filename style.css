@@ -40,6 +40,7 @@ html, body {
 #panel p { grid-column: 1 / -1; margin: 0; text-align: center; font-weight: 700; }
 #panel button { font: inherit; min-height: 48px; padding: .3rem .5rem; border: 2px solid var(--ink); border-radius: 8px; background: #f3f3f3; color: inherit; }
 #panel a { grid-column: 1 / -1; justify-self: center; padding: .4rem 1rem; color: inherit; }
-.stepper { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr repeat(5, 3rem); gap: .3rem; align-items: center; text-align: center; }
-.stepper span:first-child { text-align: left; }
+.stepper { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .3rem; }
+.stepper span { width: 100%; }
+#panel .stepper button { flex: 1; min-height: 44px; padding: 0; }
 @media (prefers-reduced-motion: reduce) { .block { transition: none; } }
