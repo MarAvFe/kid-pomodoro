@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const [chrome, base, part, shots] = process.argv.slice(2);
-const profile = mkdtempSync(join(tmpdir(), "cuanto-falta-chrome-"));
+const profile = mkdtempSync(join(tmpdir(), "kid-pomodoro-chrome-"));
 const proc = spawn(chrome, ["--headless", "--no-sandbox", "--disable-gpu", "--remote-debugging-port=0",
   `--user-data-dir=${profile}`, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
 const finish = (code, text) => {
@@ -97,6 +97,7 @@ const parts = {
     eq(await js("document.querySelector('[data-hold=admin]').classList.contains('past')"), true, "the first drawing is already gray");
     await hold(ADMIN, 5300); eq(await panelOpen(), true, "a 5 s hold on it opens the panel");
     eq(await js("panel.scrollHeight <= panel.clientHeight"), true, "the panel needs no scrolling on the tablet");
+    eq(await js("panel.querySelector('a').href"), "https://github.com/MarAvFe/kid-pomodoro#readme", "the panel links to the README");
     await shot("panel");
   },
   async holdEverywhere() {
@@ -161,8 +162,9 @@ const parts = {
   },
 
   async layout() {
-    const fits = "[...document.querySelectorAll('.block, .start, .big')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })";
+    const fits = "[...document.querySelectorAll('.block, .start, .big, .slogan, .hint')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })";
     const everywhere = async (what) => { for (const [w, h] of [[1024, 552], [1024, 600], [390, 740], [740, 340], [320, 480]]) { await setSize(w, h); await sleep(60); eq(await js(fits), true, `${what} fits in ${w}x${h}`); } };
+    await everywhere("start screen"); await setSize(1024, 600);
     await js("PRESETS.push({ name: 'enorme', wait: 120, play: 60, block: 5, rounds: 4 })");
     await command("enorme"); await everywhere("the biggest session");
     eq(await js("new Set([...document.querySelectorAll('.block')].map((b) => b.getBoundingClientRect().top)).size"), 8, "12 drawings per round take two rows");

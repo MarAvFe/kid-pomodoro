@@ -57,7 +57,7 @@ function currentBlock(s, now) {
 
 // ---- Storage ----
 
-const KEY = SPEED === 1 ? "cuanto-falta" : `cuanto-falta-x${SPEED}`; // a sped-up test never touches the real session
+const KEY = SPEED === 1 ? "kid-pomodoro" : `kid-pomodoro-x${SPEED}`; // a sped-up test never touches the real session
 
 function load() {
   try {
@@ -146,7 +146,7 @@ function render() {
     if (view === "board") drawBoard();
     if (view === "ready") screenEl.innerHTML = big(BALL, `<p class="big">¡A jugar!</p>${START}`);
     if (view === "done") screenEl.innerHTML = big(SHAPES[0], `<p class="big">Ya jugamos</p>${START}`);
-    if (view === "idle") screenEl.innerHTML = big(SHAPES[0], '<p class="hint">Para empezar, mantené presionado el dibujo por 5 segundos.</p>');
+    if (view === "idle") screenEl.innerHTML = big(SHAPES[0], '<p class="slogan">Ayudá a tu hijo a esperar mientras trabajás en casa</p><p class="hint">Para empezar, mantené presionado el dibujo por 5 segundos.</p>');
   }
   if (view === "board") {
     screenEl.classList.toggle("paused", Boolean(session.pausedAt));
@@ -218,6 +218,12 @@ function drawPanel() {
   if (session) button(panel, "Guardar tiempos", action((now) => retime(session, draft, now)));
   else button(panel, "Empezar con estos", start(draft));
   button(panel, "Cerrar", closePanel);
+  const help = document.createElement("a");
+  help.href = "https://github.com/MarAvFe/kid-pomodoro#readme";
+  help.target = "_blank"; // the timer stays open behind it
+  help.rel = "noopener";
+  help.textContent = "¿Cómo funciona?";
+  panel.append(help);
   panel.firstChild.textContent = status(Date.now());
 }
 function keepPanelOpen() { clearTimeout(closeTimer); closeTimer = setTimeout(closePanel, 15000); }

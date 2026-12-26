@@ -1,41 +1,55 @@
-# ¿Cuánto falta?
+# kid-pomodoro
 
-**A wait shown as a row of drawings, for a child who can't read a clock yet: drawings fade as time passes, and the green ones are when you play together.**
+**Ayudá a tu hijo a esperar mientras trabajás en casa.**
 
-<img src="docs/screenshots/work.png" alt="Five drawings in a row: two faded, the third outlined, the last one green with a ball" width="600">
-<img src="docs/screenshots/ready.png" alt="Green screen with a ball and the words ¡A jugar!" width="600">
+Es un reloj de dibujos para niños que todavía no leen la hora. Cada dibujo es un ratito de espera: cuando pasa, se pone
+gris. Los verdes son el momento de jugar juntos. Tu hijo mira, cuenta cuántos dibujos faltan y vuelve a sus juguetes.
 
-There is no sound, no numbers and no reaction to normal touches, on purpose: the child looks, gets the answer and goes back to playing.
-The screens are in Spanish.
+<img src="docs/screenshots/work.png" alt="Cinco dibujos en fila: dos grises, el tercero con borde negro y el último verde con una bola" width="600">
 
-## Use it
+## Cómo funciona
 
-| Do | What happens |
-|----|--------------|
-| Hold the first drawing for 5 seconds, even if it is gray | The parent's panel opens (it closes by itself after 15 seconds) |
-| Choose a wait | It starts at once |
-| The screen turns green, "¡A jugar!" | The wait is over. Hold the button when you arrive; play time doesn't start without you |
-| The screen turns blue, "Ya jugamos" | Play is over. Hold the button to start the next wait |
+1. **Empezá la espera.** Mantené presionado el dibujo de la pantalla de inicio por 5 segundos y elegí un tiempo, por
+   ejemplo "20 y jugamos 5".
+2. **Trabajá tranquilo.** El dibujo con borde negro es el de ahora. Los grises ya pasaron.
+3. **Pantalla verde: "¡A jugar!".** Terminó la espera. Se queda así hasta que llegués y mantengás presionado el botón, así
+   que si una reunión se alarga, tu hijo no pierde tiempo de juego.
+4. **Pantalla celeste: "Ya jugamos".** Terminó el juego. Mantené presionado el botón cuando estén listos para otra espera.
 
-From the panel you can skip to the next stage, pause (the outline turns dashed), restart the stage, stop everything, or
-change the times. Time already waited counts when you change them, and if the new time is already used up, one minute is left.
+<img src="docs/screenshots/ready.png" alt="Pantalla verde con una bola, el texto ¡A jugar! y el botón para empezar" width="420"> <img src="docs/screenshots/done.png" alt="Pantalla celeste con un sol, el texto Ya jugamos y el botón para empezar" width="420">
 
-<img src="docs/screenshots/panel.png" alt="The parent's panel over the drawings: skip, pause, restart, stop, and plus and minus buttons for the times" width="600">
+## El menú para adultos
 
-Closing or reloading the page doesn't lose the session. Each device has its own session.
+Mantené presionado el primer dibujo por 5 segundos, aunque ya esté gris. En las pantallas verde y celeste, mantené
+presionado el dibujo grande. El menú se cierra solo después de 15 segundos sin tocarlo.
 
-## On a wall or shelf tablet
+<img src="docs/screenshots/panel.png" alt="Menú con botones para pasar de etapa, pausar, reiniciar, detener y cambiar los tiempos" width="600">
 
-1. Open the page and keep the tablet plugged in, out of reach.
-2. Settings → Security → Screen pinning: on, asking for the PIN to unpin. Then pin the browser.
-3. Developer options → Stay awake while charging: on.
-4. Notifications off, volume at zero.
+- **Pasar a la siguiente etapa, pausar, reiniciar o detener todo**, al instante. En pausa, el borde del dibujo se ve punteado.
+- **Cambiar los tiempos** de espera y de juego, y cuántas vueltas se ven. Tocá "Guardar tiempos" para aplicarlos.
+- **El tiempo que ya pasó cuenta.** Si pasás de 5 a 10 minutos y ya van 3, faltan 7. Si acortás la espera a menos de lo que
+  ya pasó, queda 1 minuto para que podás dejar la tableta en su lugar.
 
-## Your own times and drawings
+## Es aburrido a propósito
 
-Host your own copy and edit `config.js`. Put photos of your child's drawings in a `drawings/` folder and list them there.
-A drawing that doesn't load is replaced by a simple shape.
+No tiene sonidos, números, premios ni personajes, y no reacciona cuando un niño lo toca. Así lo mira un momento y sigue
+jugando. Como no suena, revisá la pantalla de vez en cuando.
 
-## Licence
+Si cerrás la página, el tiempo sigue corriendo y al volver aparece donde corresponde. Cada teléfono o tableta lleva su propia espera, y nada sale del aparato.
 
-MIT, see [LICENSE](LICENSE). How it was made: [PROMPT.md](PROMPT.md).
+## En una tableta fija
+
+1. Abrí la página y dejá la tableta conectada al cargador, donde se vea pero no se alcance.
+2. Activá la fijación de pantalla en los ajustes de seguridad de Android, con PIN para salir, y fijá el navegador.
+3. En las opciones de desarrollador, activá "Permanecer activo" para que la pantalla no se apague mientras carga.
+4. Apagá las notificaciones y bajá el volumen a cero.
+
+## Con los dibujos de tu hijo
+
+Poné tu propia copia de la página en un servidor, guardá las fotos de los dibujos en una carpeta `drawings/` y agregalas en
+`config.js`. Ahí también están los tiempos del menú. Si una foto no carga, aparece una figura simple.
+
+## Licencia
+
+MIT, ver [LICENSE](LICENSE). Cómo se hizo: [PROMPT.md](PROMPT.md) (en inglés). Para programar: [DEVELOPING.md](DEVELOPING.md)
+(en inglés).

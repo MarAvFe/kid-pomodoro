@@ -1,4 +1,4 @@
-# cuanto-falta
+# kid-pomodoro
 
 Project facts the code can't show. Keep it short; no code snippets or build order here (they go stale).
 
@@ -17,4 +17,4 @@ A parent working from home and a child who cannot read a clock. Success: the chi
 
 - Self-test: `./selftest.sh`. Run it before every commit; it must print `SELFTEST PASS`.
 - Decisions go in `docs/DECISIONS.md` (reading taken — reason — how to change).
-- Published text is in Spanish; everything internal is in English.
+- Published text and README.md are in Spanish (voseo); everything internal is in English.

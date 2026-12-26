@@ -1,4 +1,4 @@
-# Developing cuanto-falta
+# Developing kid-pomodoro
 
 Plain static files, no build step: `config.js` (presets, drawings), `app.js` (session logic, then storage, pictures,
 child's screen, parent's panel), `style.css`, `index.html`.
@@ -11,10 +11,10 @@ child's screen, parent's panel), `style.css`, `index.html`.
 
 ## Home server copy (rocket, LAN only)
 
-`http://192.168.8.250:8471/`, container `cuanto-falta`, files in `~/cuanto-falta/`. Update it with:
+`http://192.168.8.250:8471/`, container `kid-pomodoro`, files in `~/kid-pomodoro/`. Update it with:
 
 ```
-scp index.html style.css app.js config.js favicon.svg rocket:cuanto-falta/
+scp index.html style.css app.js config.js favicon.svg rocket:kid-pomodoro/
 ```
 
 This overwrites `config.js` there; leave it out of the command once that copy lists private drawings.

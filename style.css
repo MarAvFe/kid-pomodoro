@@ -14,6 +14,7 @@ html, body {
 .big { font-size: 13vmin; font-weight: 800; margin: 0; }
 .picture { width: 46vmin; height: 46vmin; }
 .start { font: inherit; font-size: 1.2rem; min-height: 56px; margin-top: 4vmin; padding: .4rem 1.4rem; border: 2px solid var(--ink); border-radius: 8px; background: transparent; color: inherit; }
+.slogan { font-size: 1.5rem; font-weight: 700; max-width: 20em; padding: 0 1rem; margin: 1rem 0 0; }
 .hint { font-size: 1rem; color: #6b6b6b; max-width: 24em; padding: 1rem; margin: 0; }
 
 /* --cols and --rows are set by app.js, so every block fits whatever the session or screen shape. */
@@ -38,6 +39,7 @@ html, body {
 }
 #panel p { grid-column: 1 / -1; margin: 0; text-align: center; font-weight: 700; }
 #panel button { font: inherit; min-height: 48px; padding: .3rem .5rem; border: 2px solid var(--ink); border-radius: 8px; background: #f3f3f3; color: inherit; }
+#panel a { grid-column: 1 / -1; justify-self: center; padding: .4rem 1rem; color: inherit; }
 .stepper { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr repeat(5, 3rem); gap: .3rem; align-items: center; text-align: center; }
 .stepper span:first-child { text-align: left; }
 @media (prefers-reduced-motion: reduce) { .block { transition: none; } }

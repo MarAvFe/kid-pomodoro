@@ -9,7 +9,7 @@ Format: reading taken — reason — how to change.
 - **Served over http(s); `file://` is not a target and was not tested.** — One static page covers phones and the tablet. — Nothing in the code prevents `file://`.
 - **Modern CSS and JavaScript instead of the brief's ES5.** — The tablet has Firefox 143. — Would need a rewrite for its WebView 37.
 - **No service worker.** — An open page keeps working offline, but reopening it needs the server. — Add one for the https copy if phones need it.
-- **Rocket hosts the tablet's copy, not reggie.** — It is always on and needs no change to reggie's proxy or firewall. — `docker rm -f cuanto-falta` on rocket.
+- **Rocket hosts the tablet's copy, not reggie.** — It is always on and needs no change to reggie's proxy or firewall. — `docker rm -f kid-pomodoro` on rocket.
 - **The idle screen has one small line saying how to start.** — Strangers on the public page could not find the hidden panel. The brief wanted it blank. — The "idle" line in `render()`.
 - **A paused session has a dashed outline.** — A forgotten pause would leave the child waiting with no sign. — `.paused` in `style.css`.
 - **PROMPT.md leaves out two family details, marked [...].** — The repo may become public. — Restore them from the original brief.
@@ -22,3 +22,9 @@ Format: reading taken — reason — how to change.
 - **At least one minute is left whenever a stage's time is changed.** — The parent needs time to put the tablet back. — `retime()`.
 - **All drawings in a session last the same.** — One rule for the child, so the 15 + 15 preset has three play drawings, not one. — `block` in `config.js`.
 - **Alerts are visual only.** — The brief says no sound. — Would go where the stage changes in `render()`.
+
+## Name and README (2026-12-26)
+- **Named kid-pomodoro; was cuanto-falta.** — The parent chose it. — Folder, repo, container and storage key share the name.
+- **README in Spanish, DEVELOPING.md and the rest in English.** — The README is the parents' guide, linked from the panel. — The link is in `drawPanel()`.
+- **The panel links to the README on GitHub, not to a copy on the site.** — One text to maintain. The home tablet has no internet, so the link works on phones only. — Add a help page to the site if the tablet needs it.
+- **Slogan in voseo ("Ayudá... trabajás").** — Matches every other text on the page. — `index.html`, the "idle" line in `app.js`, `README.md`.
