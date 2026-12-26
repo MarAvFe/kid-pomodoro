@@ -10,7 +10,7 @@ A parent working from home and a child who cannot read a clock. Success: the chi
 
 - The screen stays boring: no sound, digits, rewards, characters or reaction to touch. Anything interesting makes the child watch it instead of playing.
 - Progress comes from timestamps, never from counting ticks, because tablets sleep.
-- Only the parent ends the green screen, so a late call never costs play time.
+- Only the parent leaves the green and blue screens, so a late call never costs play time.
 - Nothing private in the repo: no drawings, photos or family details.
 
 ## Working here

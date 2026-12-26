@@ -19,7 +19,7 @@ server=$!
 trap 'kill $server 2>/dev/null' EXIT
 sleep 0.5
 pids=()
-for part in corner session hours layout faults autoclose; do
+for part in hold holdEverywhere stages resume admin hours layout extras autoclose; do
   node tests/run.mjs "$browser" "http://127.0.0.1:$port/index.html" "$part" "$@" & pids+=($!)
 done
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done

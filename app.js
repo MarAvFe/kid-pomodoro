@@ -6,28 +6,53 @@
 const SPEED = Number(new URLSearchParams(location.search).get("speed")) || 1;
 const MINUTE = 60000 / SPEED;
 
-const newSession = (preset, now) => ({ preset, phase: "work", round: 0, start: now, pausedAt: null });
+// Phases: work -> ready -> play -> done -> work (next round). Only a parent leaves "ready" and "done".
+// `seen` is the last time the page was alive; it is what survives if the tablet loses its clock.
+const newSession = (preset, now) => ({ preset, phase: "work", round: 0, start: now, pausedAt: null, seen: now });
 
-const phaseMs = (s) => (s.phase === "work" ? s.preset.work * s.preset.workMin : s.preset.play * s.preset.playMin) * MINUTE;
+const isRunning = (s) => s.phase === "work" || s.phase === "play";
+const phaseMs = (s) => (s.phase === "work" ? s.preset.wait : s.preset.play) * MINUTE;
+const elapsed = (s, now) => (s.pausedAt ?? now) - s.start;
 
-// Move the session to where it should be at `now`. "ready" and "done" only end when the parent acts.
-function advance(s, now) {
-  // A tablet that lost its clock can wake up in the past; restart the current phase instead of waiting for years.
-  if (now < (s.pausedAt ?? s.start)) { s.start = now; if (s.pausedAt) s.pausedAt = now; }
-  while (!s.pausedAt && (s.phase === "work" || s.phase === "play") && now - s.start >= phaseMs(s)) {
-    const end = s.start + phaseMs(s);
-    if (s.phase === "work") s.phase = "ready";
-    else if (s.round + 1 < s.preset.rounds) { s.phase = "work"; s.round += 1; }
-    else s.phase = "done";
-    s.start = end;
-  }
+function enter(s, phase, now) { s.phase = phase; s.start = now; s.pausedAt = null; }
+
+function next(s, now) {
+  if (s.phase === "done") s.round = (s.round + 1) % s.preset.rounds; // after the last round it starts over
+  enter(s, { work: "ready", ready: "play", play: "done", done: "work" }[s.phase], now);
 }
 
-// Index of the current block, counting every block of the session.
+// Run the current stage again from zero; on a finished screen that is the stage that just ended.
+function restart(s, now) { enter(s, s.phase === "work" || s.phase === "ready" ? "work" : "play", now); }
+
+function advance(s, now) {
+  if (now < s.seen) { // the clock went backwards: keep the time already waited
+    s.start += now - s.seen;
+    if (s.pausedAt) s.pausedAt += now - s.seen;
+  }
+  s.seen = now;
+  if (isRunning(s) && !s.pausedAt && elapsed(s, now) >= phaseMs(s)) next(s, now);
+}
+
+// Change the times of a running session. Time already waited counts; if the new time is (almost) used up,
+// one minute is left, so the parent can put the tablet back before the screen changes.
+function retime(s, preset, now) {
+  const before = phaseMs(s);
+  s.preset = preset;
+  s.round = Math.min(s.round, preset.rounds - 1);
+  if (isRunning(s) && phaseMs(s) !== before) s.start = Math.max(s.start, (s.pausedAt ?? now) - phaseMs(s) + MINUTE);
+}
+
+// Drawings per round. Long waits get longer drawings: more than 12 would be too small to count or to hold.
+function blocks(p) {
+  let min = p.block;
+  while (Math.ceil(p.wait / min) + Math.ceil(p.play / min) > 12) min += p.block;
+  return { min, wait: Math.ceil(p.wait / min), play: Math.ceil(p.play / min) };
+}
+
+// Index of the current drawing, counting every drawing of the session.
 function currentBlock(s, now) {
-  const p = s.preset, inPlay = s.phase === "play";
-  const done = Math.floor(((s.pausedAt ?? now) - s.start) / ((inPlay ? p.playMin : p.workMin) * MINUTE));
-  return s.round * (p.work + p.play) + (inPlay ? p.work : 0) + done;
+  const b = blocks(s.preset);
+  return s.round * (b.wait + b.play) + (s.phase === "play" ? b.wait : 0) + Math.floor(elapsed(s, now) / (b.min * MINUTE));
 }
 
 // ---- Storage ----
@@ -37,7 +62,7 @@ const KEY = SPEED === 1 ? "cuanto-falta" : `cuanto-falta-x${SPEED}`; // a sped-u
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    return s?.preset && Number.isFinite(s.start) ? s : null;
+    return Number.isFinite(s?.preset?.wait) && Number.isFinite(s.start) && Number.isFinite(s.seen) ? s : null;
   } catch { return null; }
 }
 function save() {
@@ -82,14 +107,15 @@ let session = load();
 let drawn = null; // what is on screen now, so blocks are only rebuilt when the view changes
 
 function drawBoard() {
-  const { work, play, rounds } = session.preset;
-  screenEl.style.setProperty("--cols", work + play);
-  screenEl.style.setProperty("--rows", rounds);
+  const { rounds } = session.preset, { wait, play } = blocks(session.preset);
+  const cols = Math.min(wait + play, 6);
+  screenEl.style.setProperty("--cols", cols);
+  screenEl.style.setProperty("--rows", rounds * Math.ceil((wait + play) / cols));
   screenEl.replaceChildren();
   for (let r = 0; r < rounds; r++) {
     const row = document.createElement("div");
     row.className = "row";
-    for (let i = 0; i < work; i++) row.append(picture(r * work + i));
+    for (let i = 0; i < wait; i++) row.append(picture(r * wait + i));
     for (let i = 0; i < play; i++) {
       const box = document.createElement("div");
       box.className = "block play";
@@ -98,24 +124,29 @@ function drawBoard() {
     }
     screenEl.append(row);
   }
+  screenEl.querySelector(".block").dataset.hold = "admin";
 }
+
+const START = '<button type="button" class="start" data-hold="next">▶ Mantené presionado para empezar</button>';
+const big = (art, text) => `<div class="picture" data-hold="admin">${art}</div>${text}`;
 
 function render() {
   const now = Date.now();
   if (session) {
-    const before = session.phase + session.start;
+    const { phase, start } = session;
     advance(session, now);
-    if (session.phase + session.start !== before) { save(); if (!panel.hidden) drawPanel(); }
+    if (session.start !== start) save(); // a new stage, or a corrected clock
+    if (session.phase !== phase && !panel.hidden) drawPanel();
   }
   const phase = session ? session.phase : "idle";
-  const view = phase === "work" || phase === "play" ? "board" : phase;
+  const view = session && isRunning(session) ? "board" : phase;
   if (view !== drawn) {
     drawn = view;
     screenEl.className = view;
     if (view === "board") drawBoard();
-    if (view === "ready") screenEl.innerHTML = `<div class="picture">${BALL}</div><p class="big">¡A jugar!</p>`;
-    if (view === "done") screenEl.innerHTML = '<p class="big">Terminamos</p>';
-    if (view === "idle") screenEl.innerHTML = '<p class="hint">Para empezar, mantené presionada por 5 segundos la esquina de arriba a la derecha.</p>';
+    if (view === "ready") screenEl.innerHTML = big(BALL, `<p class="big">¡A jugar!</p>${START}`);
+    if (view === "done") screenEl.innerHTML = big(SHAPES[0], `<p class="big">Ya jugamos</p>${START}`);
+    if (view === "idle") screenEl.innerHTML = big(SHAPES[0], '<p class="hint">Para empezar, mantené presionado el dibujo por 5 segundos.</p>');
   }
   if (view === "board") {
     screenEl.classList.toggle("paused", Boolean(session.pausedAt));
@@ -125,54 +156,93 @@ function render() {
       b.classList.toggle("now", i === current);
     });
   }
+  if (!panel.hidden) panel.firstChild.textContent = status(now);
 }
 
 // ---- Parent's panel ----
 
 const panel = document.getElementById("panel");
-const corner = document.getElementById("corner");
-let closeTimer, holdTimer;
+let closeTimer, draft; // draft = times being edited; nothing changes until they are saved
 
-function button(label, onClick) {
+function status(now) {
+  if (!session) return "¿Cuánto esperamos?";
+  if (session.phase === "ready") return "Terminó la espera";
+  if (session.phase === "done") return "Terminó el juego";
+  const left = Math.ceil((phaseMs(session) - elapsed(session, now)) / MINUTE);
+  return `${session.phase === "work" ? "Espera" : "Juego"}: faltan ${left} min${session.pausedAt ? " (en pausa)" : ""}`;
+}
+
+function button(parent, label, onClick) {
   const b = document.createElement("button");
   b.type = "button";
   b.textContent = label;
   b.addEventListener("click", onClick);
-  panel.append(b);
+  parent.append(b);
   return b;
 }
-// Every action saves, closes the panel and redraws.
-const action = (fn) => () => { fn(); save(); closePanel(); render(); };
+// Every action gets the current time, then saves, closes the panel and redraws.
+const action = (fn) => () => { fn(Date.now()); drawn = null; closePanel(); render(); save(); };
+
+function stepper(label, key, max, steps) {
+  const row = document.createElement("div"), name = document.createElement("span"), value = document.createElement("strong");
+  row.className = "stepper";
+  name.textContent = label;
+  value.textContent = draft[key];
+  const add = (n) => button(row, n > 0 ? `+${n}` : `−${-n}`, () => {
+    // From 1, +5 goes to 5, not 6: round minutes are what people want.
+    const v = n === 5 && draft[key] === 1 ? 5 : draft[key] + n;
+    value.textContent = draft[key] = Math.min(max, Math.max(1, v));
+  }).setAttribute("aria-label", `${label} ${n > 0 ? "más" : "menos"} ${Math.abs(n)}`);
+  row.append(name);
+  steps.filter((n) => n < 0).forEach(add);
+  row.append(value);
+  steps.filter((n) => n > 0).forEach(add);
+  panel.append(row);
+}
 
 function drawPanel() {
-  panel.replaceChildren();
-  if (!session || session.phase === "done") {
-    for (const p of PRESETS) button(p.name, action(() => { session = newSession(p, Date.now()); drawn = null; goFullscreen(); keepAwake(); }));
+  panel.replaceChildren(document.createElement("p"));
+  const start = (preset) => action((now) => { session = newSession({ ...preset }, now); goFullscreen(); keepAwake(); });
+  if (session) {
+    button(panel, { work: "Pasar a ¡A jugar!", ready: "Empezar a jugar", play: "Terminar el juego", done: "Empezar la espera" }[session.phase], action((now) => next(session, now)));
+    if (session.pausedAt) button(panel, "Seguir", action((now) => { session.start += now - session.pausedAt; session.pausedAt = null; }));
+    else if (isRunning(session)) button(panel, "Pausar", action((now) => { session.pausedAt = now; }));
+    button(panel, session.phase === "work" || session.phase === "ready" ? "Reiniciar la espera" : "Reiniciar el juego", action((now) => restart(session, now)));
+    button(panel, "Detener todo", action(() => { session = null; }));
   } else {
-    if (session.phase === "ready") button("Empezar a jugar", action(() => { session.phase = "play"; session.start = Date.now(); }));
-    else if (session.pausedAt) button("Seguir", action(() => { session.start += Date.now() - session.pausedAt; session.pausedAt = null; }));
-    else button("Pausar", action(() => { session.pausedAt = Date.now(); }));
-    let sure = false;
-    const end = button("Terminar", () => {
-      if (sure) return action(() => { session = null; })();
-      sure = true;
-      end.textContent = "¿Seguro? Tocá otra vez para terminar";
-    });
+    for (const p of PRESETS) button(panel, p.name, start(p));
   }
-  button("Cerrar", closePanel);
+  stepper("Espera", "wait", 120, [-5, -1, 1, 5]);
+  stepper("Juego", "play", 60, [-5, -1, 1, 5]);
+  stepper("Vueltas", "rounds", 4, [-1, 1]);
+  if (session) button(panel, "Guardar tiempos", action((now) => retime(session, draft, now)));
+  else button(panel, "Empezar con estos", start(draft));
+  button(panel, "Cerrar", closePanel);
+  panel.firstChild.textContent = status(Date.now());
 }
 function keepPanelOpen() { clearTimeout(closeTimer); closeTimer = setTimeout(closePanel, 15000); }
-function openPanel() { panel.hidden = false; drawPanel(); keepPanelOpen(); }
+function openPanel() { draft = { ...(session ? session.preset : PRESETS[0]) }; panel.hidden = false; drawPanel(); keepPanelOpen(); }
 function closePanel() { panel.hidden = true; clearTimeout(closeTimer); }
 panel.addEventListener("pointerdown", keepPanelOpen);
 
-const cancelHold = () => clearTimeout(holdTimer);
-corner.addEventListener("pointerdown", () => { cancelHold(); holdTimer = setTimeout(openPanel, 5000); });
-corner.addEventListener("pointermove", (e) => {
-  const r = corner.getBoundingClientRect();
-  if (e.clientX < r.left || e.clientY > r.bottom) cancelHold();
+// Holding is what keeps a child's taps harmless. Nothing on screen reacts while holding.
+const HOLDS = {
+  admin: { ms: 5000, run: openPanel },
+  next: { ms: 1500, run: action((now) => next(session, now)) },
+};
+let holdTimer, held;
+const cancelHold = () => { clearTimeout(holdTimer); held = null; };
+screenEl.addEventListener("pointerdown", (e) => {
+  cancelHold();
+  held = e.target.closest("[data-hold]");
+  if (held) holdTimer = setTimeout(HOLDS[held.dataset.hold].run, HOLDS[held.dataset.hold].ms);
 });
-for (const type of ["pointerup", "pointercancel", "pointerleave"]) corner.addEventListener(type, cancelHold);
+document.addEventListener("pointermove", (e) => {
+  if (!held) return;
+  const r = held.getBoundingClientRect(), slack = 20; // a finger never stays perfectly still
+  if (e.clientX < r.left - slack || e.clientX > r.right + slack || e.clientY < r.top - slack || e.clientY > r.bottom + slack) cancelHold();
+});
+for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, cancelHold);
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 
 // Both are extras: plain http (the home server) and some phones don't offer them.
@@ -183,3 +253,4 @@ document.addEventListener("visibilitychange", () => { keepAwake(); render(); });
 keepAwake();
 render();
 setInterval(render, 250);
+setInterval(() => { if (session) save(); }, 5000);

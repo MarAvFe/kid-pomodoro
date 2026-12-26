@@ -12,11 +12,15 @@ The screens are in Spanish.
 
 | Do | What happens |
 |----|--------------|
-| Press the top right corner for 5 seconds | The parent's controls open (they close by themselves after 15 seconds) |
+| Hold the first drawing for 5 seconds, even if it is gray | The parent's panel opens (it closes by itself after 15 seconds) |
 | Choose a wait | It starts at once |
-| The screen turns green | The wait is over. It stays green until you arrive, so a late call never eats play time |
-| Corner, then "Empezar a jugar" | Play time starts |
-| Corner, then "Pausar" or "Terminar" | Pause (the outline turns dashed), or end after a second tap |
+| The screen turns green, "¡A jugar!" | The wait is over. Hold the button when you arrive; play time doesn't start without you |
+| The screen turns blue, "Ya jugamos" | Play is over. Hold the button to start the next wait |
+
+From the panel you can skip to the next stage, pause (the outline turns dashed), restart the stage, stop everything, or
+change the times. Time already waited counts when you change them, and if the new time is already used up, one minute is left.
+
+<img src="docs/screenshots/panel.png" alt="The parent's panel over the drawings: skip, pause, restart, stop, and plus and minus buttons for the times" width="600">
 
 Closing or reloading the page doesn't lose the session. Each device has its own session.
 

@@ -46,7 +46,10 @@ async function setOffset(min) {
   script = (await send("Page.addScriptToEvaluateOnNewDocument", { source: `{ const real = Date.now; window.offset = ${offset}; Date.now = () => real() + window.offset; }` })).result.identifier;
 }
 const skip = async (min) => { await setOffset(offset / 60000 + min); await js(`window.offset = ${offset}; render()`); };
-const open = async (query = "") => { await send("Page.navigate", { url: base + query }); await sleep(500); };
+const open = async (query = "") => {
+  await send("Page.navigate", { url: base + query });
+  while (!(await js("document.readyState === 'complete' && typeof HOLDS === 'object'"))) await sleep(50);
+};
 const shot = async (name) => {
   if (!shots) return;
   await sleep(4200); // let the fade finish
@@ -56,7 +59,23 @@ const shot = async (name) => {
 const touch = (type, x, y) => send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
 let W, H;
 const setSize = async (w, h) => { W = w; H = h; await size(w, h); };
-const hold = async (ms) => { await touch("touchStart", W - 30, 30); await sleep(ms); await touch("touchEnd"); await sleep(50); };
+const center = (sel) => js(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+const hold = async (sel, ms) => { const p = await center(sel); await touch("touchStart", ...p); await sleep(ms); await touch("touchEnd"); await sleep(50); };
+const mash = async (n) => {
+  for (let i = 0; i < n; i++) {
+    await touch("touchStart", Math.random() * W, Math.random() * H);
+    if (i % 2) await touch("touchMove", Math.random() * W, Math.random() * H);
+    await touch("touchEnd");
+  }
+};
+const left = () => js("(phaseMs(session) - elapsed(session, Date.now())) / MINUTE");
+const near = (actual, expected, what) => eq(Math.abs(actual - expected) < 0.1, true, `${what} (${actual}, expected about ${expected})`);
+// Times are typed with the real +/- buttons.
+const retimeTo = async (label, steps) => {
+  await js("openPanel()");
+  for (const step of steps) await js(`panel.querySelector('[aria-label="${label} ${step}"]').click()`);
+  await press("Guardar");
+};
 const panelOpen = () => js("!panel.hidden");
 const press = (label) => js(`[...panel.querySelectorAll("button")].find((b) => b.textContent.startsWith(${JSON.stringify(label)})).click()`);
 const command = async (label) => { await js("openPanel()"); await press(label); };
@@ -66,65 +85,97 @@ const now = () => js("[...document.querySelectorAll('.block')].findIndex((b) => 
 let checks = 0;
 const eq = (actual, expected, what) => { checks++; if (actual !== expected) throw new Error(`${what}: expected ${expected}, got ${actual}`); };
 
+const ADMIN = "[data-hold=admin]", START = "[data-hold=next]";
 const parts = {
-  async corner() {
-    // The parent's hidden corner
-    await hold(3000); eq(await panelOpen(), false, "a 3 s press opens nothing");
-    await touch("touchStart", W - 30, 30); await touch("touchMove", W - 400, 300); await sleep(5300); await touch("touchEnd");
+  // Holding the first drawing opens the panel; anything shorter or sliding does not.
+  async hold() {
+    await command("20 y"); await skip(12);
+    await hold(ADMIN, 3000); eq(await panelOpen(), false, "a 3 s hold opens nothing");
+    const [x, y] = await center(ADMIN);
+    await touch("touchStart", x, y); await touch("touchMove", x + 300, y); await sleep(5300); await touch("touchEnd");
     eq(await panelOpen(), false, "a finger that slides away opens nothing");
-    await hold(5300); eq(await panelOpen(), true, "a 5 s press opens the panel");
+    eq(await js("document.querySelector('[data-hold=admin]').classList.contains('past')"), true, "the first drawing is already gray");
+    await hold(ADMIN, 5300); eq(await panelOpen(), true, "a 5 s hold on it opens the panel");
+    eq(await js("panel.scrollHeight <= panel.clientHeight"), true, "the panel needs no scrolling on the tablet");
     await shot("panel");
   },
-  async session() {
-    // 20 + 5, with random touching all over
-    await command("20 min"); eq(await phase(), "work", "preset starts"); eq(await now(), 0, "first block");
-    const saved = await js("localStorage.getItem(KEY)");
-    for (let i = 0; i < 60; i++) {
-      await touch("touchStart", Math.random() * W, Math.random() * H);
-      if (i % 2) await touch("touchMove", Math.random() * W, Math.random() * H);
-      await touch("touchEnd");
-    }
-    eq(await js("localStorage.getItem(KEY)"), saved, "taps and swipes change nothing");
-    eq(await panelOpen(), false, "taps and swipes never open the panel");
+  async holdEverywhere() {
+    await hold(ADMIN, 5300); eq(await panelOpen(), true, "blank screen"); await press("20 y");
+    await skip(21); await hold(ADMIN, 5300); eq(await panelOpen(), true, "green screen"); await press("Cerrar");
+  },
+
+  // Both alerts wait for the parent; the child's taps do nothing.
+  async stages() {
+    await command("20 y"); eq(await now(), 0, "first block");
+    const start = await js("session.start");
+    await mash(40); eq(await js("session.start"), start, "taps and swipes change nothing"); eq(await panelOpen(), false, "taps never open the panel");
     await skip(12); eq(await now(), 2, "12 min in"); await shot("work");
-    await open(); eq(await now(), 2, "reload keeps the block");
+    await skip(300); eq(await phase(), "ready", "wait over"); await shot("ready");
+    await skip(600); await mash(40); eq(await phase(), "ready", "green waits, taps or not");
+    await hold(START, 1800); eq(await phase(), "play", "holding the button starts play"); near(await left(), 5, "full play time after a late call");
+    await skip(300); eq(await phase(), "done", "play over"); await shot("done");
+    await skip(600); await mash(40); eq(await phase(), "done", "that one waits too");
+    await hold(START, 1800); eq(await phase(), "work", "and the button starts the next wait"); near(await left(), 20, "full wait"); eq(await now(), 0, "drawings are fresh");
+  },
+
+  async resume() {
+    await command("20 y"); await skip(12); await open(); eq(await now(), 2, "reload keeps the block");
     await command("Pausar"); await skip(30); eq(await now(), 2, "paused time does not count");
     await open(); eq(await now(), 2, "a pause survives a reload");
     await command("Seguir"); await skip(4); eq(await now(), 3, "resumed");
-    await setOffset(offset / 60000 + 60); await open(); eq(await phase(), "ready", "wait ended while closed"); await shot("ready");
-    await skip(600); eq(await phase(), "ready", "ready waits for the parent");
-    await command("Empezar a jugar"); eq(await phase(), "play", "play starts"); eq(await now(), 4, "full play time after a late call");
-    await skip(5.1); eq(await phase(), "done", "session ends"); await shot("done");
+    await sleep(5500); // no action from anyone, so only the timer can have saved since the clock moved
+    eq(await js("Date.now() - JSON.parse(localStorage.getItem(KEY)).seen < 5300"), true, "state is written every 5 s");
+    await js("save()"); await setOffset(-99999); await open(); eq(await now(), 3, "a lost clock keeps the time already waited"); near(await left(), 3.9, "to within seconds");
+    await setOffset(offset / 60000 + 60); await open(); eq(await phase(), "ready", "wait ended while closed");
+    await js("localStorage.setItem(KEY, '{broken')"); await open(); eq(await phase(), "idle", "broken storage is ignored");
+    await js(`localStorage.setItem(KEY, JSON.stringify({ preset: { work: 4, workMin: 5 }, phase: "work", start: Date.now() }))`); await open(); eq(await phase(), "idle", "a session from the old version is ignored");
   },
+
+  // The parent's own examples, then the other controls.
+  async admin() {
+    await js("PRESETS.push({ name: 'cinco', wait: 5, play: 5, block: 5, rounds: 1 }, { name: 'quince', wait: 15, play: 5, block: 5, rounds: 1 })");
+    await command("cinco"); await skip(3); await retimeTo("Espera", ["más 5"]); near(await left(), 7, "5 -> 10 with 3 passed");
+    await command("Detener"); eq(await phase(), "idle", "stop is instant");
+    await command("quince"); await skip(11); await retimeTo("Espera", ["menos 5"]); near(await left(), 1, "15 -> 10 with 11 passed");
+    eq(await phase(), "work", "no surprise alarm"); await skip(1.1); eq(await phase(), "ready", "and the alarm comes a minute later");
+    await command("Reiniciar la espera"); near(await left(), 10, "restart uses the new time");
+    await skip(9.5); await retimeTo("Juego", ["más 5"]); near(await left(), 0.5, "changing play time leaves the wait alone");
+    await command("Pausar"); await skip(20); await retimeTo("Espera", ["más 5"]); near(await left(), 5.5, "editing while paused"); await command("Seguir"); near(await left(), 5.5, "then going on");
+    await command("Pasar"); eq(await phase(), "ready", "next: green"); await command("Empezar a jugar"); near(await left(), 10, "next: play");
+    await skip(9); await command("Reiniciar el juego"); near(await left(), 10, "restart play");
+    await command("Terminar el juego"); eq(await phase(), "done", "next: done"); await command("Empezar la espera"); eq(await phase(), "work", "next: wait");
+    await js("openPanel()"); await js(`for (let i = 0; i < 9; i++) panel.querySelector('[aria-label="Espera menos 5"]').click()`); await press("Cerrar"); near(await left(), 15, "closing without saving changes nothing");
+    await command("Detener"); await js("openPanel()"); await js(`panel.querySelector('[aria-label="Espera más 1"]').click()`); await press("Empezar con"); near(await left(), 21, "a custom wait");
+    eq(await js("document.querySelectorAll('.block').length"), 6, "21 min = 5 drawings, plus play");
+  },
+
   async hours() {
-    // Three hours, every state in order
-    await command("3 horas");
-    eq(await js("document.querySelectorAll('.block').length"), 18, "18 blocks");
+    await command("40 y 20, tres"); eq(await js("document.querySelectorAll('.block').length"), 18, "18 blocks");
     for (let r = 0; r < 3; r++) {
       for (let b = 0; b < 4; b++) { eq(await phase(), "work", `round ${r} work`); eq(await now(), r * 6 + b, "work block"); await skip(10.01); }
-      eq(await phase(), "ready", `round ${r} ready`);
-      await command("Empezar a jugar");
+      eq(await phase(), "ready", `round ${r} ready`); await command("Empezar a jugar");
       for (let b = 4; b < 6; b++) { eq(await phase(), "play", `round ${r} play`); eq(await now(), r * 6 + b, "play block"); await skip(10.01); }
+      eq(await phase(), "done", `round ${r} done`); await command("Empezar la espera");
     }
-    eq(await phase(), "done", "three hours end");
+    eq(await now(), 0, "after the last round it starts over");
   },
+
   async layout() {
-    // Every block visible on the tablet and on phones, both ways up
-    await command("3 horas"); await skip(75);
-    await command("Empezar a jugar"); await skip(21);
-    const fits = "[...document.querySelectorAll('.block')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })";
-    for (const [w, h] of [[1024, 552], [1024, 600], [390, 740], [740, 340], [320, 480]]) { await setSize(w, h); await sleep(100); eq(await js(fits), true, `18 blocks fit in ${w}x${h}`); }
-    await setSize(390, 740); await shot("phone"); await setSize(1024, 600); await shot("three-hours");
+    const fits = "[...document.querySelectorAll('.block, .start, .big')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })";
+    const everywhere = async (what) => { for (const [w, h] of [[1024, 552], [1024, 600], [390, 740], [740, 340], [320, 480]]) { await setSize(w, h); await sleep(60); eq(await js(fits), true, `${what} fits in ${w}x${h}`); } };
+    await js("PRESETS.push({ name: 'enorme', wait: 120, play: 60, block: 5, rounds: 4 })");
+    await command("enorme"); await everywhere("the biggest session");
+    eq(await js("new Set([...document.querySelectorAll('.block')].map((b) => b.getBoundingClientRect().top)).size"), 8, "12 drawings per round take two rows");
+    await command("Pasar"); await everywhere("green screen"); await command("Empezar"); await command("Terminar"); await everywhere("played screen");
+    await command("Detener"); await setSize(1024, 600); await command("40 y 20, tres"); await skip(41); await command("Empezar"); await skip(21); await command("Empezar"); await skip(5); await everywhere("three hours");
+    await setSize(1024, 600); await shot("three-hours");
   },
-  async faults() {
-    // Ending, bad clock, broken storage, missing drawing, speed
-    await command("20 min"); await command("Terminar"); eq(await phase(), "work", "one tap does not end"); await press("¿Seguro?"); eq(await phase(), "idle", "second tap ends");
-    await command("20 min"); await skip(-9999); eq(await now(), 0, "clock reset restarts the wait"); await skip(5.1); eq(await now(), 1, "and it moves on");
-    await js("localStorage.setItem(KEY, '{broken')"); await open(); eq(await phase(), "idle", "broken storage is ignored");
-    await js("DRAWINGS.push('drawings/missing.jpg', 'favicon.svg')"); await command("20 min"); await sleep(400);
+
+  async extras() {
+    await js("DRAWINGS.push('drawings/missing.jpg', 'favicon.svg')"); await command("20 y"); await sleep(400);
     eq(await js("[...document.querySelectorAll('.block')].slice(0, 2).map((b) => b.firstElementChild.tagName.toLowerCase()).join()"), "svg,img", "missing drawing falls back to a shape");
     await open("?speed=600"); eq(await phase(), "idle", "a sped-up page has its own session");
-    await command("20 min"); await sleep(1500); eq(await phase(), "work", "speed: not yet"); await sleep(1000); eq(await phase(), "ready", "speed: 20 min in 2 s");
+    await command("20 y"); await sleep(1500); eq(await phase(), "work", "speed: not yet"); await sleep(1000); eq(await phase(), "ready", "speed: 20 min in 2 s");
   },
   async autoclose() {
     await js("openPanel()"); await sleep(14000); eq(await panelOpen(), true, "panel still open at 14 s"); await sleep(1300); eq(await panelOpen(), false, "panel closes after 15 s");

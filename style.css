@@ -9,13 +9,15 @@ html, body {
 
 #screen { height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 #screen.ready { background: var(--green); }
+#screen.done { background: #a9d3f5; }
 #screen svg, #screen img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .big { font-size: 13vmin; font-weight: 800; margin: 0; }
-.picture { width: 50vmin; height: 50vmin; }
+.picture { width: 46vmin; height: 46vmin; }
+.start { font: inherit; font-size: 1.2rem; min-height: 56px; margin-top: 4vmin; padding: .4rem 1.4rem; border: 2px solid var(--ink); border-radius: 8px; background: transparent; color: inherit; }
 .hint { font-size: 1rem; color: #6b6b6b; max-width: 24em; padding: 1rem; margin: 0; }
 
 /* --cols and --rows are set by app.js, so every block fits whatever the session or screen shape. */
-.row { display: flex; }
+.row { display: flex; flex-wrap: wrap; width: calc(min(96vw / var(--cols), 96dvh / var(--rows)) * var(--cols) + 1px); }
 .block {
   --size: min(96vw / var(--cols), 96dvh / var(--rows));
   width: calc(var(--size) * .92); height: calc(var(--size) * .92); margin: calc(var(--size) * .04);
@@ -29,11 +31,13 @@ html, body {
 /* The only sign of a pause: a forgotten one would leave the child waiting forever. */
 .paused .block.now { border-style: dashed; }
 
-#corner { position: fixed; top: 0; right: 0; width: 120px; height: 120px; }
 #panel {
-  position: fixed; inset: 0; margin: auto; width: min(92vw, 26rem); height: fit-content; max-height: 94dvh; overflow: auto;
-  display: flex; flex-direction: column; gap: .6rem; padding: 1rem;
+  position: fixed; inset: 0; margin: auto; width: min(96vw, 36rem); height: fit-content; max-height: 96dvh; overflow: auto; touch-action: pan-y;
+  display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; padding: .8rem;
   background: #fff; border: 3px solid var(--ink); border-radius: 12px;
 }
-#panel button { font: inherit; font-size: 1.1rem; min-height: 48px; padding: .4rem 1rem; border: 2px solid var(--ink); border-radius: 8px; background: #f3f3f3; color: inherit; }
+#panel p { grid-column: 1 / -1; margin: 0; text-align: center; font-weight: 700; }
+#panel button { font: inherit; min-height: 48px; padding: .3rem .5rem; border: 2px solid var(--ink); border-radius: 8px; background: #f3f3f3; color: inherit; }
+.stepper { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr repeat(5, 3rem); gap: .3rem; align-items: center; text-align: center; }
+.stepper span:first-child { text-align: left; }
 @media (prefers-reduced-motion: reduce) { .block { transition: none; } }
